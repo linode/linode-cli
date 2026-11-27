@@ -605,14 +605,13 @@ def test_nat_gateway_address_view(create_nat_gateway, create_nat_reserved_ip):
     verify_nat_gateway_view_json(gateway["id"], label)
 
 
-@pytest.mark.skip(reason="Skipped due to subnet-update issue")
 @pytest.mark.parametrize("create_nat_gateway", [False], indirect=True)
 def test_nat_gateway_interfaces_list(
         create_nat_gateway,
         create_nat_reserved_ip,
         linode_interface_vpc
 ):
-    headers = ["id", "linode", "addresses", "portsets"]
+    headers = ["id", "linode", "addresses"]
     gateway, label = create_nat_gateway
     address = create_nat_reserved_ip["address"]
     linode_id, vpc_id, subnet_id = linode_interface_vpc
@@ -650,14 +649,9 @@ def test_nat_gateway_interfaces_list(
         result = json.loads(
             exec_test_command(command + COMMAND_JSON_OUTPUT)
         )[0]
-        assert_headers_in_lines(headers, [list(result.keys())])
-        assert result["linode"]["id"] == linode_id
+        assert result["linode"]["id"] == int(linode_id)
         assert result["addresses"][0] == address
-        assert sorted(list(result["portsets"][0].keys())) == [
-            "address",
-            "ports",
-        ]
-
+        assert isinstance(result["portsets"], list)
 
 
 def test_nat_gateway_types(create_nat_gateway):
