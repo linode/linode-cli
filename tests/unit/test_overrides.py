@@ -14,7 +14,9 @@ class TestOverrides:
     Unit tests for linodecli.overrides
     """
 
-    @pytest.mark.parametrize("mode", [OutputMode.table, OutputMode.ascii_table])
+    @pytest.mark.parametrize(
+        "mode", [OutputMode.table, OutputMode.ascii_table, OutputMode.markdown]
+    )
     @pytest.mark.parametrize("action", ["keys-create", "keys-list"])
     def test_object_storage_key_truncation(
         self, mock_cli, list_operation_for_output_tests, action, mode
