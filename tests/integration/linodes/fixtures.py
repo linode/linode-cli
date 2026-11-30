@@ -424,7 +424,7 @@ def linode_interface_legacy(linode_cloud_firewall):
     delete_target_id(target="linodes", id=linode_id)
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def linode_interface_vpc(linode_cloud_firewall):
     vpc_output = json.loads(
         exec_test_command(

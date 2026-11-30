@@ -40,7 +40,7 @@ NAT_ADDRESS_HEADERS = [
     "address",
     "in_use",
     "interface_count",
-    # "interface_url",
+    "interface_url",
     "portset_assignments",
     "portset_capacity"
 ]

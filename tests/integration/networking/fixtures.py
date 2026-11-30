@@ -39,7 +39,7 @@ def create_nat_gateway(request, name_generator):
 
     yield result, label
 
-    delete_target_id("natgateways", str(result["id"]), "delete")
+    delete_target_id("natgateways", str(result["id"]))
 
 
 @pytest.fixture
