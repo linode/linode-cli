@@ -23,7 +23,7 @@ def create_nat_gateway(request, name_generator):
         exec_test_command(
             BASE_CMDS["natgateways"]
             + [
-                "natgateways-add",
+                "create",
                 "--label",
                 label,
                 "--region",
@@ -39,7 +39,7 @@ def create_nat_gateway(request, name_generator):
 
     yield result, label
 
-    delete_target_id("natgateways", str(result["id"]), "natgateways-delete")
+    delete_target_id("natgateways", str(result["id"]), "delete")
 
 
 @pytest.fixture

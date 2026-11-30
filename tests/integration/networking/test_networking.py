@@ -65,7 +65,7 @@ def assign_address_to_nat_gateway(gateway_id, address):
     return json.loads(
         exec_test_command(
             BASE_CMDS["natgateways"]
-            + ["natgateways-addresses-add", "--address", address, str(gateway_id)]
+            + ["addresses-add", "--address", address, str(gateway_id)]
             + COMMAND_JSON_OUTPUT
         )
     )[0]
@@ -122,7 +122,7 @@ def verify_nat_gateway_view_json(gateway_id, label):
     result = json.loads(
         exec_test_command(
             BASE_CMDS["natgateways"]
-            + ["natgateways-view", str(gateway_id)]
+            + ["view", str(gateway_id)]
             + COMMAND_JSON_OUTPUT
         )
     )[0]
@@ -495,14 +495,14 @@ def test_nat_gateway_list(create_nat_gateway):
     gateway, label = create_nat_gateway
     result = exec_test_command(
         BASE_CMDS["natgateways"]
-        + ["natgateways-list", "--text", "--delimiter", ","]
+        + ["list", "--text", "--delimiter", ","]
     ).splitlines()
     assert_headers_in_lines(NAT_HEADERS, result)
 
     result = json.loads(
         exec_test_command(
             BASE_CMDS["natgateways"]
-            + ["natgateways-list"]
+            + ["list"]
             + COMMAND_JSON_OUTPUT
         )
     )
@@ -517,7 +517,7 @@ def test_nat_gateway_view(create_nat_gateway):
     gateway, label = create_nat_gateway
     result = exec_test_command(
         BASE_CMDS["natgateways"]
-        + ["natgateways-view", str(gateway["id"]), "--text", "--delimiter", ","]
+        + ["view", str(gateway["id"]), "--text", "--delimiter", ","]
     ).splitlines()
     assert_headers_in_lines(NAT_HEADERS, result)
     verify_nat_gateway_view_json(gateway["id"], label)
@@ -530,7 +530,7 @@ def test_nat_gateway_update(create_nat_gateway):
     result = json.loads(
         exec_test_command(
             BASE_CMDS["natgateways"]
-            + ["natgateways-update", "--label", label_new, str(gateway["id"])]
+            + ["update", "--label", label_new, str(gateway["id"])]
             + COMMAND_JSON_OUTPUT
         )
     )[0]
@@ -550,7 +550,7 @@ def test_nat_gateway_address(create_nat_gateway, create_nat_reserved_ip):
 
     exec_test_command(
         BASE_CMDS["natgateways"]
-        + ["natgateways-address-delete", str(gateway["id"]), address]
+        + ["address-delete", str(gateway["id"]), address]
     )
     verify_nat_gateway_view_json(gateway["id"], label)
 
@@ -563,14 +563,14 @@ def test_nat_gateway_addresses_list(create_nat_gateway, create_nat_reserved_ip):
 
     result = exec_test_command(
         BASE_CMDS["natgateways"]
-        + ["natgateways-addresses-list", str(gateway["id"]), "--text", "--delimiter", ","]
+        + ["addresses-list", str(gateway["id"]), "--text", "--delimiter", ","]
     ).splitlines()
     assert_headers_in_lines(NAT_ADDRESS_HEADERS, result)
 
     result = json.loads(
         exec_test_command(
             BASE_CMDS["natgateways"]
-            + ["natgateways-addresses-list", str(gateway["id"])]
+            + ["addresses-list", str(gateway["id"])]
             + COMMAND_JSON_OUTPUT
         )
     )
@@ -589,14 +589,14 @@ def test_nat_gateway_address_view(create_nat_gateway, create_nat_reserved_ip):
 
     result = exec_test_command(
         BASE_CMDS["natgateways"]
-        + ["natgateways-address-view", str(gateway["id"]), address, "--text", "--delimiter", ","]
+        + ["address-view", str(gateway["id"]), address, "--text", "--delimiter", ","]
     ).splitlines()
     assert_headers_in_lines(NAT_ADDRESS_HEADERS, result)
 
     result = json.loads(
         exec_test_command(
             BASE_CMDS["natgateways"]
-            + ["natgateways-address-view", str(gateway["id"]), address]
+            + ["address-view", str(gateway["id"]), address]
             + COMMAND_JSON_OUTPUT
         )
     )[0]
@@ -631,9 +631,9 @@ def test_nat_gateway_interfaces_list(
     )
 
     commands = [
-        ["natgateways-interfaces-list", str(gateway["id"])],
+        ["interfaces-list", str(gateway["id"])],
         [
-            "natgateways-address-interfaces-list",
+            "address-interfaces-list",
             str(gateway["id"]),
             address,
         ],
@@ -658,14 +658,14 @@ def test_nat_gateway_types(create_nat_gateway):
     headers = ["id", "label", "price"]
     result = exec_test_command(
         BASE_CMDS["natgateways"]
-        + ["natgateways-types-list", "--text", "--delimiter", ","]
+        + ["types-list", "--text", "--delimiter", ","]
     ).splitlines()
     assert_headers_in_lines(headers, result)
 
     result = json.loads(
         exec_test_command(
             BASE_CMDS["natgateways"]
-            + ["natgateways-types-list"]
+            + ["types-list"]
             + COMMAND_JSON_OUTPUT
         )
     )[0]
@@ -684,14 +684,14 @@ def test_nat_gateway_settings():
     ]
     result = exec_test_command(
         BASE_CMDS["natgateways"]
-        + ["natgateways-settings-view", "--text", "--delimiter", ","]
+        + ["settings-view", "--text", "--delimiter", ","]
     ).splitlines()
     assert_headers_in_lines(headers, result)
 
     result = json.loads(
         exec_test_command(
             BASE_CMDS["natgateways"]
-            + ["natgateways-settings-view"]
+            + ["settings-view"]
             + COMMAND_JSON_OUTPUT
         )
     )[0]
