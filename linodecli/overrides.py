@@ -152,6 +152,7 @@ def linode_types_with_region_prices(
 
     output = Table(
         header_style="bold",
+        show_header=output_handler.headers,
         show_lines=True,
     )
 
@@ -169,7 +170,9 @@ def linode_types_with_region_prices(
         row = []
         for h in headers:
             if h == "region_prices":
-                sub_table = format_region_prices(linode[h])
+                sub_table = format_region_prices(
+                    linode[h], show_header=output_handler.headers
+                )
                 row.append(sub_table)
 
             elif h in ("price.hourly", "price.monthly"):
@@ -201,13 +204,15 @@ def format_prices(prices, data: Dict[str, any]) -> any:
     return str(data[price_headers[0]][price_headers[1]])
 
 
-def format_region_prices(data: Dict[str, any]) -> any:
+def format_region_prices(
+    data: Dict[str, any], *, show_header: bool = True
+) -> any:
     """
     Format nested region price entry into a sub-table.
     """
     subheaders = ["id", "hourly", "monthly"]
 
-    sub_table = Table(box=box.SIMPLE_HEAVY)
+    sub_table = Table(box=box.SIMPLE_HEAVY, show_header=show_header)
 
     for header in subheaders:
         sub_table.add_column(header, justify="center")
