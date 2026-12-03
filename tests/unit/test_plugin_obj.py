@@ -1,9 +1,11 @@
 import time
 from unittest.mock import patch
 
+import pytest
 from pytest import CaptureFixture
 
 from linodecli import CLI, plugins
+from linodecli.exit_codes import ExitCodes
 from linodecli.plugins import obj
 from linodecli.plugins.obj import get_obj_args_parser, helpers, print_help
 
@@ -38,6 +40,17 @@ def test_helpers_denominate():
 
     assert helpers._denominate(123456789) == "117.74 MB"
     assert helpers._denominate(1e23) == "90949470177.29 TB"
+
+
+def test_flip_to_page_rejects_first_unavailable_page(capsys: CaptureFixture):
+    pages = [{"Contents": [{"Key": "example"}]}]
+    assert helpers.flip_to_page(iter(pages), 1) == pages[0]
+
+    with pytest.raises(SystemExit) as exc:
+        helpers.flip_to_page(iter(pages), 2)
+
+    assert exc.value.code == ExitCodes.REQUEST_FAILED
+    assert capsys.readouterr().err == f"{helpers.INVALID_PAGE_MSG}\n"
 
 
 def test_obj_action_triggers_key_cleanup_and_deletes_stale_key():
