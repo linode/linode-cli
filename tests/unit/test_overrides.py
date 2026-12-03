@@ -1,8 +1,12 @@
 import contextlib
 import io
+from argparse import ArgumentParser
 from unittest.mock import patch
 
+import pytest
+
 from linodecli import OutputMode
+from linodecli.arg_helpers import register_args
 from linodecli.overrides import OUTPUT_OVERRIDES
 
 
@@ -60,8 +64,14 @@ class TestOverrides:
 
         assert stdout_buf.getvalue() != "line 1\nline 2\n"
 
+    @pytest.mark.parametrize("no_headers", [False, True])
     def test_types_region_prices_list(
-        self, mock_cli, list_operation_for_overrides_test
+        self,
+        mock_cli,
+        list_operation_for_overrides_test,
+        capsys,
+        monkeypatch,
+        no_headers,
     ):
         response_json = {
             "data": [
@@ -99,19 +109,23 @@ class TestOverrides:
             "results": 1,
         }
 
-        override_signature = ("linodes", "types", OutputMode.table)
-
         list_operation_for_overrides_test.command = "linodes"
         list_operation_for_overrides_test.action = "types"
-        mock_cli.output_handler.mode = OutputMode.table
+        args = ["linodes", "types"]
+        if no_headers:
+            args.append("--no-headers")
+        parsed = register_args(ArgumentParser(add_help=False)).parse_args(args)
+        mock_cli.output_handler.configure(parsed)
+        monkeypatch.setenv("COLUMNS", "240")
 
-        stdout_buf = io.StringIO()
+        list_operation_for_overrides_test.process_response_json(
+            response_json, mock_cli.output_handler
+        )
 
-        with contextlib.redirect_stdout(stdout_buf):
-            list_operation_for_overrides_test.process_response_json(
-                response_json, mock_cli.output_handler
-            )
-
-        rows = stdout_buf.getvalue().split("\n")
-        # assert that the overridden table has the new columns
-        assert len(rows[1].split(rows[1][0])) == 15
+        cells = capsys.readouterr().out.split()
+        for value in ("g6-standard-2", "0.03", "20", "us-east", "0.036", "24"):
+            assert value in cells
+        price_headers = {"price.hourly", "price.monthly", "hourly", "monthly"}
+        assert price_headers.intersection(cells) == (
+            set() if no_headers else price_headers
+        )
