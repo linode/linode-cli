@@ -1,9 +1,11 @@
 import time
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+import pytest
 from pytest import CaptureFixture
 
 from linodecli import CLI, plugins
+from linodecli.exit_codes import ExitCodes
 from linodecli.plugins import obj
 from linodecli.plugins.obj import get_obj_args_parser, helpers, print_help
 
@@ -336,3 +338,25 @@ def test_obj_action_does_not_trigger_cleanup_if_disabled():
         assert (
             not delete_calls
         ), "Cleanup should not be performed when key-cleanup-enabled is False"
+
+
+def test_show_usage_counts_objects_from_all_pages(capsys: CaptureFixture):
+    pages = [
+        {"Contents": [{"Size": 1024}], "IsTruncated": True},
+        {"Contents": [{"Size": 2048}], "IsTruncated": False},
+    ]
+    client = MagicMock()
+    client.list_objects_v2.return_value = pages[0]
+    client.get_paginator.return_value.paginate.return_value = pages
+
+    with pytest.raises(SystemExit) as err:
+        obj.show_usage(lambda: client, ["bucket"])
+
+    assert err.value.code == ExitCodes.SUCCESS
+    output = capsys.readouterr().out
+    assert "3.0 KB" in output
+    assert "2 objects" in output
+    client.get_paginator.assert_called_once_with("list_objects_v2")
+    client.get_paginator.return_value.paginate.assert_called_once_with(
+        Bucket="bucket"
+    )
