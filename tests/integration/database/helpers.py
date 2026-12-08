@@ -26,9 +26,8 @@ def private_database_json(action, database_id):
         text=True,
         check=False,
     )
-    assert (
-        process.returncode == 0
-    ), f"{action} failed (exit {process.returncode})"
+    returncode = process.returncode
+    assert returncode == 0, f"{action} failed (exit {returncode})"
     return json.loads(process.stdout)[0]
 
 
