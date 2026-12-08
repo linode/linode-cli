@@ -195,10 +195,12 @@ def test_valkey_credentials_and_ssl(valkey_cluster):
     database_id = valkey_cluster["id"]
     wait_for_database_status("valkey", database_id, "active")
     credentials = private_database_json("valkey-creds-view", database_id)
-    assert isinstance(credentials.get("username"), str)
-    assert credentials["username"]
-    assert isinstance(credentials.get("password"), str)
-    assert credentials["password"]
+    username = credentials.get("username")
+    password = credentials.get("password")
+    valid_username = isinstance(username, str) and bool(username)
+    valid_password = isinstance(password, str) and bool(password)
+    assert valid_username
+    assert valid_password
 
     certificate = private_database_json("valkey-ssl-cert", database_id)
     assert isinstance(certificate.get("ca_certificate"), str)
