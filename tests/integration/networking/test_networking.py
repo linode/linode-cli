@@ -32,8 +32,6 @@ NAT_HEADERS = [
     "default_ports_per_interface",
     "portset_assignments",
     "portset_capacity",
-    # "addresses",
-    # "vpc_subnet",
 ]
 
 NAT_ADDRESS_HEADERS = [
@@ -104,8 +102,6 @@ def verify_nat_gateway_vals(result, label):
     else:
         assert result["addresses"] == []
 
-    # assert result["vpc_subnet"] is None
-
 
 def verify_nat_gateway_address_vals(result, address):
     interface_url = f"/addresses/{address}/interfaces"
@@ -113,7 +109,7 @@ def verify_nat_gateway_address_vals(result, address):
     assert result["address"] == address
     assert result["in_use"] == False
     assert result["interface_count"] == 0
-    # assert result["interface_url"].endswith(interface_url)
+    assert result["interface_url"].endswith(interface_url)
     assert result["portset_assignments"] >= 0
     assert result["portset_capacity"] > 0
 
