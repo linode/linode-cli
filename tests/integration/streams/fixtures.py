@@ -1,6 +1,6 @@
 import json
 import os
-from typing import Any, Dict
+from typing import Any, Dict, Mapping
 
 import pytest
 import requests
@@ -16,7 +16,12 @@ from tests.integration.helpers import (
 )
 
 
-def get_object_storage_buckets() -> Dict[str, Any]:
+@pytest.fixture(scope="function")
+def create_object_storage_buckets():
+    label = "stream-cli-test-" + get_random_text()
+    region = get_random_region_with_caps(
+        required_capabilities=["Linodes", "Object Storage"]
+    )
     token = os.getenv("LINODE_CLI_TOKEN")
     if token is None:
         raise ValueError("LINODE_CLI_TOKEN environment variable is not set. ")
@@ -37,15 +42,53 @@ def get_object_storage_buckets() -> Dict[str, Any]:
         "Content-Type": "application/json",
     }
 
-    response = requests.get(url, headers=headers, timeout=30)
+    response = requests.post(
+        url,
+        headers=headers,
+        timeout=30,
+        json={"label": label, "region": region},
+    )
     response.raise_for_status()
 
-    return response.json()
+    yield response.json()
+    cluster = response.json()["cluster"]
+    _empty_bucket(f"https://{host}/{version}", headers, label, region, cluster)
+    delete_bucket = requests.delete(
+        f"{url}/{region}/{label}", headers=headers, timeout=30
+    )
+    delete_bucket.raise_for_status()
+
+
+def _empty_bucket(
+    base_url: str,
+    headers: Mapping[str, str | bytes],
+    bucket: str,
+    region: str,
+    cluster: str,
+):
+    response_list_objects = requests.get(
+        f"{base_url}/object-storage/buckets/{cluster}/{bucket}/object-list",
+        headers=headers,
+        timeout=30,
+    )
+    response_list_objects.raise_for_status()
+    for obj in response_list_objects.json()["data"]:
+        generate_delete_request = requests.post(
+            f"{base_url}/object-storage/buckets/{region}/{bucket}/object-url",
+            headers=headers,
+            timeout=30,
+            json={"name": obj["name"], "method": "DELETE"},
+        )
+        generate_delete_request.raise_for_status()
+        response_remove_object = requests.delete(
+            generate_delete_request.json()["url"], headers=headers, timeout=30
+        )
+        response_remove_object.raise_for_status()
 
 
 @pytest.fixture(scope="function")
 def create_stream(create_destination_akamai_object_storage_type):
-    label = get_random_text(8) + "_stream_cli_test"
+    label = "stream_cli_test_" + get_random_text(8)
     result_create = exec_test_command(
         BASE_CMDS["streams"]
         + [
@@ -75,13 +118,8 @@ def create_stream(create_destination_akamai_object_storage_type):
 
 
 @pytest.fixture
-def create_object_storage_keys():
-    label = get_random_text(8) + "_destination_cli_test"
-    if get_object_storage_buckets()["data"][0] is None:
-        raise ValueError(
-            "There is no object storage bucket available in your account. Cannot run test."
-        )
-    test_bucket = get_object_storage_buckets()["data"][0]
+def create_object_storage_keys(create_object_storage_buckets):
+    label = "destination_cli_test_" + get_random_text(8)
     result_keys = exec_test_command(
         BASE_CMDS["object-storage"]
         + [
@@ -90,9 +128,9 @@ def create_object_storage_keys():
             label,
             "--bucket_access",
             '[{"region": "'
-            + test_bucket["region"]
+            + create_object_storage_buckets["region"]
             + '", "bucket_name": "'
-            + test_bucket["label"]
+            + create_object_storage_buckets["label"]
             + '", "permissions": "read_write" }]',
             "--text",
             "--no-headers",
@@ -102,9 +140,9 @@ def create_object_storage_keys():
             "access_key,secret_key,id",
         ]
     ).split(",")
-    yield result_keys[0], result_keys[1], test_bucket["label"], test_bucket[
-        "s3_endpoint"
-    ]
+    yield result_keys[0], result_keys[1], create_object_storage_buckets[
+        "label"
+    ], create_object_storage_buckets["s3_endpoint"]
     delete_target_id("object-storage", str(result_keys[2]), "keys-delete")
 
 
