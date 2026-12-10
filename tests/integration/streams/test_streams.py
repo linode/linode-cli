@@ -17,7 +17,6 @@ from tests.integration.streams.fixtures import (  # noqa: F401
     create_object_storage_keys,
     create_stream,
     is_expected_stream_status,
-    wait_for_stream_status,
 )
 
 
