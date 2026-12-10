@@ -11,6 +11,7 @@ from tests.integration.helpers import (
 )
 from tests.integration.streams.fixtures import (  # noqa: F401
     create_destination_akamai_object_storage_type,
+    create_object_storage_buckets,
     create_object_storage_keys,
 )
 
