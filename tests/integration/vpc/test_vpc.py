@@ -401,7 +401,7 @@ def test_get_vpc_default_ranges():
 
     result = json.loads(
         exec_test_command(
-            BASE_CMDS["vpcs"] + ["default-ranges-all-list", "--json"]
+            BASE_CMDS["vpcs"] + ["default-ranges-list", "--json"]
         )
     )[0]
 
@@ -472,7 +472,7 @@ def test_vpc_with_forbidden_ipv4_fail():
     forbidden_ipv4 = exec_test_command(
         BASE_CMDS["vpcs"]
         + [
-            "default-ranges-all-list",
+            "default-ranges-list",
             "--text",
             "--no-headers",
             "--format=forbidden_ipv4_ranges",
@@ -508,3 +508,17 @@ def test_vpc_with_forbidden_ipv4_fail():
         f"The IPv4 range {forbidden_ipv4} overlaps with the forbidden IPv4 range {forbidden_ipv4}"
         in result
     )
+
+
+def test_vpc_subnet_with_nat_gateway(
+        create_nat_gateway,
+        get_test_subnet
+):
+    gateway, label = create_nat_gateway
+    vpc_id, subnet_id = get_test_subnet
+
+    subnet_view = get_subnet_view(vpc_id, subnet_id)
+    assert subnet_view["natgateway"]["id"] == gateway["id"]
+
+    vpc_view = get_vpc_view(vpc_id)
+    assert vpc_view["subnets"][0]["natgateway"]["id"] == gateway["id"]
