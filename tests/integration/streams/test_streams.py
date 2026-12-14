@@ -48,7 +48,7 @@ def test_create_stream_error():
         + [
             "create",
             "--destinations",
-            "1",
+            "-1",
             "--label",
             "test",
             "--type",
