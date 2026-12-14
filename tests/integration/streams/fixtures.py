@@ -9,6 +9,7 @@ from linodecli.cli import logger
 from tests.integration.helpers import (
     BASE_CMDS,
     BASE_URL,
+    Capability,
     delete_target_id,
     exec_test_command,
     get_random_region_with_caps,
@@ -21,7 +22,7 @@ from tests.integration.helpers import (
 def create_object_storage_buckets():
     label = "stream-cli-test-" + get_random_text()
     region = get_random_region_with_caps(
-        required_capabilities=["Linodes", "Object Storage"]
+        required_capabilities=[Capability.Linodes, Capability.ObjectStorage]
     )
     token = os.getenv("LINODE_CLI_TOKEN")
     if token is None:
@@ -52,7 +53,7 @@ def create_object_storage_buckets():
     response.raise_for_status()
 
     yield response.json()
-    _empty_bucket(f"https://{host}/{version}", headers, label, region)
+    _empty_bucket(base_url, headers, label, region)
     delete_bucket = requests.delete(
         f"{url}/{region}/{label}", headers=headers, timeout=30
     )
@@ -147,7 +148,7 @@ def create_object_storage_keys(create_object_storage_buckets):
 
 @pytest.fixture(scope="function")
 def create_destination_akamai_object_storage_type(create_object_storage_keys):
-    get_random_region_with_caps(required_capabilities=["Linodes"])
+    get_random_region_with_caps(required_capabilities=[Capability.Linodes])
 
     label = get_random_text(8) + "_destination_cli_test"
     result_create_destination = exec_test_command(
