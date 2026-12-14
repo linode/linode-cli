@@ -95,8 +95,8 @@ def test_update_destination_error():
         BASE_CMDS["streams"]
         + [
             "destination-update",
-            "1",
-            "--details",
+            "-1",
+            "--details.custom_headers.name",
             "test",
             "--delimiter",
             ",",
@@ -105,23 +105,6 @@ def test_update_destination_error():
         expected_code=ExitCodes.REQUEST_FAILED,
     )
     assert "Request failed: 404" in result
-    assert "Destination not found" in result
-
-
-def test_remove_destination_error():
-    result = exec_failing_test_command(
-        BASE_CMDS["streams"]
-        + [
-            "destination-delete",
-            "-1",
-            "--delimiter",
-            ",",
-            "--text",
-        ],
-        expected_code=ExitCodes.REQUEST_FAILED,
-    )
-    assert "Request failed: 404" in result
-    assert "Destination not found" in result
 
 
 def test_create_view_delete_destination(

@@ -1,6 +1,6 @@
 import json
 import os
-from typing import Any, Dict, Mapping
+from typing import Mapping
 
 import pytest
 import requests
@@ -8,6 +8,7 @@ import requests
 from linodecli.cli import logger
 from tests.integration.helpers import (
     BASE_CMDS,
+    BASE_URL,
     delete_target_id,
     exec_test_command,
     get_random_region_with_caps,
@@ -26,17 +27,17 @@ def create_object_storage_buckets():
     if token is None:
         raise ValueError("LINODE_CLI_TOKEN environment variable is not set. ")
     host = os.getenv("LINODE_CLI_API_HOST")
-    if host is None:
-        raise ValueError(
-            "LINODE_CLI_API_HOST environment variable is not set. "
-        )
     version = os.getenv("LINODE_CLI_API_VERSION")
-    if version is None:
+    if host is None:
+        base_url = BASE_URL
+    elif version is None:
         raise ValueError(
             "LINODE_CLI_API_VERSION environment variable is not set. "
         )
+    else:
+        base_url = f"https://{host}/{version}"
 
-    url = f"https://{host}/{version}/object-storage/buckets"
+    url = f"{base_url}/object-storage/buckets"
     headers = {
         "Authorization": f"Bearer {token}",
         "Content-Type": "application/json",
@@ -51,8 +52,7 @@ def create_object_storage_buckets():
     response.raise_for_status()
 
     yield response.json()
-    cluster = response.json()["cluster"]
-    _empty_bucket(f"https://{host}/{version}", headers, label, region, cluster)
+    _empty_bucket(f"https://{host}/{version}", headers, label, region)
     delete_bucket = requests.delete(
         f"{url}/{region}/{label}", headers=headers, timeout=30
     )
@@ -61,13 +61,12 @@ def create_object_storage_buckets():
 
 def _empty_bucket(
     base_url: str,
-    headers: Mapping[str, str | bytes],
+    headers: Mapping[str, str],
     bucket: str,
     region: str,
-    cluster: str,
 ):
     response_list_objects = requests.get(
-        f"{base_url}/object-storage/buckets/{cluster}/{bucket}/object-list",
+        f"{base_url}/object-storage/buckets/{region}/{bucket}/object-list",
         headers=headers,
         timeout=30,
     )
@@ -81,7 +80,7 @@ def _empty_bucket(
         )
         generate_delete_request.raise_for_status()
         response_remove_object = requests.delete(
-            generate_delete_request.json()["url"], headers=headers, timeout=30
+            generate_delete_request.json()["url"], timeout=30
         )
         response_remove_object.raise_for_status()
 
