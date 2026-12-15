@@ -97,6 +97,8 @@ def print_networking_tables(data):
     ipv4.add_column("type")
     attributes = vars(data.ipv4)
     for key, value in attributes.items():
+        if value is None:
+            continue
         for address in value:
             ipv4.add_row(*[address, key])
 

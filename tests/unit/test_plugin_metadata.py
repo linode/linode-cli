@@ -46,6 +46,7 @@ NETWORKING = NetworkResponse(
             "public": ["public-1", "public-2"],
             "private": ["private-1", "private-2"],
             "shared": ["shared-1", "shared-2"],
+            "vpc": None,
         },
         "ipv6": {
             "slaac": "slaac-1",
