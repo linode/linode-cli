@@ -400,9 +400,7 @@ def test_get_vpc_default_ranges():
     headers = ["default_ipv4_ranges", "forbidden_ipv4_ranges"]
 
     result = json.loads(
-        exec_test_command(
-            BASE_CMDS["vpcs"] + ["default-ranges-list", "--json"]
-        )
+        exec_test_command(BASE_CMDS["vpcs"] + ["default-ranges-list", "--json"])
     )[0]
 
     assert all(header in result.keys() for header in headers)
@@ -510,10 +508,7 @@ def test_vpc_with_forbidden_ipv4_fail():
     )
 
 
-def test_vpc_subnet_with_nat_gateway(
-        create_nat_gateway,
-        get_test_subnet
-):
+def test_vpc_subnet_with_nat_gateway(create_nat_gateway, get_test_subnet):
     gateway, label = create_nat_gateway
     vpc_id, subnet_id = get_test_subnet
 

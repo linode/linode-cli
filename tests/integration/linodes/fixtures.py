@@ -114,7 +114,11 @@ def snapshot_of_linode(linode_cloud_firewall):
 # Configs
 
 TEST_REGION = get_random_region_with_caps(
-    required_capabilities=[Capability.Linodes, Capability.VPCs, Capability.NATGateway]
+    required_capabilities=[
+        Capability.Linodes,
+        Capability.VPCs,
+        Capability.NATGateway,
+    ]
 )
 
 

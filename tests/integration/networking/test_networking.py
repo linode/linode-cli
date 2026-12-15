@@ -40,7 +40,7 @@ NAT_ADDRESS_HEADERS = [
     "interface_count",
     "interface_url",
     "portset_assignments",
-    "portset_capacity"
+    "portset_capacity",
 ]
 
 RESERVED_IP_HEADERS = [
@@ -96,9 +96,12 @@ def verify_nat_gateway_vals(result, label):
     assert result["portset_capacity"] >= 0
 
     if result["addresses"]:
-        assert all(isinstance(
-            ipaddress.ip_address(addr["address"]), ipaddress.IPv4Address
-        ) for addr in result["addresses"])
+        assert all(
+            isinstance(
+                ipaddress.ip_address(addr["address"]), ipaddress.IPv4Address
+            )
+            for addr in result["addresses"]
+        )
     else:
         assert result["addresses"] == []
 
@@ -490,21 +493,18 @@ def test_nat_gateway_create(create_nat_gateway):
 def test_nat_gateway_list(create_nat_gateway):
     gateway, label = create_nat_gateway
     result = exec_test_command(
-        BASE_CMDS["natgateways"]
-        + ["list", "--text", "--delimiter", ","]
+        BASE_CMDS["natgateways"] + ["list", "--text", "--delimiter", ","]
     ).splitlines()
     assert_headers_in_lines(NAT_HEADERS, result)
 
     result = json.loads(
         exec_test_command(
-            BASE_CMDS["natgateways"]
-            + ["list"]
-            + COMMAND_JSON_OUTPUT
+            BASE_CMDS["natgateways"] + ["list"] + COMMAND_JSON_OUTPUT
         )
     )
-    matching_gateway = [
-        item for item in result if item["id"] == gateway["id"]
-    ][0]
+    matching_gateway = [item for item in result if item["id"] == gateway["id"]][
+        0
+    ]
     assert_headers_in_lines(NAT_HEADERS, [list(matching_gateway.keys())])
     verify_nat_gateway_vals(matching_gateway, label)
 
@@ -540,7 +540,7 @@ def test_nat_gateway_address(create_nat_gateway, create_nat_reserved_ip):
     gateway, label = create_nat_gateway
     address = create_nat_reserved_ip["address"]
 
-    result = assign_address_to_nat_gateway(gateway['id'], address)
+    result = assign_address_to_nat_gateway(gateway["id"], address)
     assert_headers_in_lines(NAT_ADDRESS_HEADERS, [list(result.keys())])
     verify_nat_gateway_address_vals(result, address)
 
@@ -564,7 +564,7 @@ def test_nat_gateway_address(create_nat_gateway, create_nat_reserved_ip):
 def test_nat_gateway_addresses_list(create_nat_gateway, create_nat_reserved_ip):
     gateway, label = create_nat_gateway
     address = create_nat_reserved_ip["address"]
-    assign_address_to_nat_gateway(gateway['id'], address)
+    assign_address_to_nat_gateway(gateway["id"], address)
 
     result = exec_test_command(
         BASE_CMDS["natgateways"]
@@ -579,10 +579,12 @@ def test_nat_gateway_addresses_list(create_nat_gateway, create_nat_reserved_ip):
             + COMMAND_JSON_OUTPUT
         )
     )
-    matching_address = [
-        item for item in result if item["address"] == address
-    ][0]
-    assert_headers_in_lines(NAT_ADDRESS_HEADERS, [list(matching_address.keys())])
+    matching_address = [item for item in result if item["address"] == address][
+        0
+    ]
+    assert_headers_in_lines(
+        NAT_ADDRESS_HEADERS, [list(matching_address.keys())]
+    )
     verify_nat_gateway_address_vals(matching_address, address)
 
 
@@ -590,11 +592,18 @@ def test_nat_gateway_addresses_list(create_nat_gateway, create_nat_reserved_ip):
 def test_nat_gateway_address_view(create_nat_gateway, create_nat_reserved_ip):
     gateway, label = create_nat_gateway
     address = create_nat_reserved_ip["address"]
-    assign_address_to_nat_gateway(gateway['id'], address)
+    assign_address_to_nat_gateway(gateway["id"], address)
 
     result = exec_test_command(
         BASE_CMDS["natgateways"]
-        + ["address-view", str(gateway["id"]), address, "--text", "--delimiter", ","]
+        + [
+            "address-view",
+            str(gateway["id"]),
+            address,
+            "--text",
+            "--delimiter",
+            ",",
+        ]
     ).splitlines()
     assert_headers_in_lines(NAT_ADDRESS_HEADERS, result)
 
@@ -612,16 +621,14 @@ def test_nat_gateway_address_view(create_nat_gateway, create_nat_reserved_ip):
 
 @pytest.mark.parametrize("create_nat_gateway", [False], indirect=True)
 def test_nat_gateway_interfaces_list(
-        create_nat_gateway,
-        create_nat_reserved_ip,
-        linode_interface_vpc
+    create_nat_gateway, create_nat_reserved_ip, linode_interface_vpc
 ):
     headers = ["id", "linode", "addresses"]
     gateway, label = create_nat_gateway
     address = create_nat_reserved_ip["address"]
     linode_id, vpc_id, subnet_id = linode_interface_vpc
 
-    assign_address_to_nat_gateway(gateway['id'], address)
+    assign_address_to_nat_gateway(gateway["id"], address)
 
     # Link the NAT Gateway to the VPC Subnet
     exec_test_command(
@@ -631,7 +638,7 @@ def test_nat_gateway_interfaces_list(
             "--natgateway",
             str(gateway["id"]),
             str(vpc_id),
-            str(subnet_id)
+            str(subnet_id),
         ]
     )
 
@@ -651,9 +658,7 @@ def test_nat_gateway_interfaces_list(
         ).splitlines()
         assert_headers_in_lines(headers, result)
 
-        result = json.loads(
-            exec_test_command(command + COMMAND_JSON_OUTPUT)
-        )[0]
+        result = json.loads(exec_test_command(command + COMMAND_JSON_OUTPUT))[0]
         assert result["linode"]["id"] == int(linode_id)
         assert result["addresses"][0] == address
         assert isinstance(result["portsets"], list)
@@ -662,16 +667,13 @@ def test_nat_gateway_interfaces_list(
 def test_nat_gateway_types(create_nat_gateway):
     headers = ["id", "label", "price"]
     result = exec_test_command(
-        BASE_CMDS["natgateways"]
-        + ["types-list", "--text", "--delimiter", ","]
+        BASE_CMDS["natgateways"] + ["types-list", "--text", "--delimiter", ","]
     ).splitlines()
     assert_headers_in_lines(headers, result)
 
     result = json.loads(
         exec_test_command(
-            BASE_CMDS["natgateways"]
-            + ["types-list"]
-            + COMMAND_JSON_OUTPUT
+            BASE_CMDS["natgateways"] + ["types-list"] + COMMAND_JSON_OUTPUT
         )
     )[0]
     assert_headers_in_lines(headers, [list(result.keys())])
@@ -685,7 +687,7 @@ def test_nat_gateway_settings():
     headers = [
         "allowed_ports_per_interface",
         "maximum_autoscaling_addresses_per_natgateway",
-        "maximum_reserved_addresses_per_natgateway"
+        "maximum_reserved_addresses_per_natgateway",
     ]
     result = exec_test_command(
         BASE_CMDS["natgateways"]
@@ -695,9 +697,7 @@ def test_nat_gateway_settings():
 
     result = json.loads(
         exec_test_command(
-            BASE_CMDS["natgateways"]
-            + ["settings-view"]
-            + COMMAND_JSON_OUTPUT
+            BASE_CMDS["natgateways"] + ["settings-view"] + COMMAND_JSON_OUTPUT
         )
     )[0]
     assert_headers_in_lines(headers, [list(result.keys())])
