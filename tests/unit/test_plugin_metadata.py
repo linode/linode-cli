@@ -46,6 +46,7 @@ NETWORKING = NetworkResponse(
             "public": ["public-1", "public-2"],
             "private": ["private-1", "private-2"],
             "shared": ["shared-1", "shared-2"],
+            "vpc": ["vpc-1"],
         },
         "ipv6": {
             "slaac": "slaac-1",
@@ -108,9 +109,22 @@ def test_networking_table(capsys: CaptureFixture):
     assert "private-1" in captured_text.out
     assert "type" in captured_text.out
     assert "shared" in captured_text.out
+    assert "vpc-1" in captured_text.out
+    assert "vpc" in captured_text.out
 
     assert "slaac" in captured_text.out
     assert "slaac-1" in captured_text.out
+
+
+def test_networking_table_without_vpc_addresses(
+    capsys: CaptureFixture, monkeypatch
+):
+    monkeypatch.setattr(NETWORKING.ipv4, "vpc", None)
+
+    print_networking_tables(NETWORKING)
+    captured_text = capsys.readouterr()
+
+    assert "private-1" in captured_text.out
 
 
 def test_ssh_key_table(capsys: CaptureFixture):
