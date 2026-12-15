@@ -1,4 +1,4 @@
-name: Validate PR Title
+name: Validate PR Metadata
 
 on:
   pull_request:
@@ -34,3 +34,12 @@ jobs:
             ignore-for-release
         env:
           GITHUB_TOKEN: ${{ github.token }}
+
+  check-merge-readiness:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Merge Readiness
+        if: contains(github.event.pull_request.labels.*.name, 'do-not-merge')
+        run: |
+          echo "::error::This PR is labeled 'do-not-merge'."
+          exit 1
