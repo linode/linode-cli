@@ -550,6 +550,15 @@ def test_nat_gateway_address(create_nat_gateway, create_nat_reserved_ip):
     )
     verify_nat_gateway_view_json(gateway["id"], label)
 
+    remaining_addresses = json.loads(
+        exec_test_command(
+            BASE_CMDS["natgateways"]
+            + ["addresses-list", str(gateway["id"])]
+            + COMMAND_JSON_OUTPUT
+        )
+    )
+    assert remaining_addresses == []
+
 
 @pytest.mark.parametrize("create_nat_gateway", [False], indirect=True)
 def test_nat_gateway_addresses_list(create_nat_gateway, create_nat_reserved_ip):
