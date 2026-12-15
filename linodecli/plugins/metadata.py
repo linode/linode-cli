@@ -3,9 +3,13 @@ This plugin allows users to access the metadata service while in a Linode.
 
 Usage:
 
-   linode-cli metadata [ENDPOINT]
+   linode-cli metadata [--json] [ENDPOINT]
+
+Pass --json to print machine-readable JSON instead of rich tables.
 """
 
+import dataclasses
+import json
 import sys
 from argparse import ArgumentParser
 
@@ -119,36 +123,60 @@ def print_networking_tables(data):
     rprint(ipv6)
 
 
-def get_instance(client: MetadataClient):
+def print_json(data):
+    """
+    Prints the given Metadata response as a single JSON document.
+    Response objects are dataclasses, so they are converted to plain dicts.
+    """
+    if dataclasses.is_dataclass(data) and not isinstance(data, type):
+        data = dataclasses.asdict(data)
+
+    print(json.dumps(data))
+
+
+def get_instance(client: MetadataClient, output_json: bool = False):
     """
     Get information about your instance, including plan resources
     """
     data = client.get_instance()
-    print_instance_table(data)
+    if output_json:
+        print_json(data)
+    else:
+        print_instance_table(data)
 
 
-def get_user_data(client: MetadataClient):
+def get_user_data(client: MetadataClient, output_json: bool = False):
     """
     Get your user data
     """
     data = client.get_user_data()
-    rprint(data)
+    if output_json:
+        # User data is arbitrary text, so wrap it to keep the output an object
+        print_json({"user_data": data})
+    else:
+        rprint(data)
 
 
-def get_network(client: MetadataClient):
+def get_network(client: MetadataClient, output_json: bool = False):
     """
     Get information about your instance’s IP addresses
     """
     data = client.get_network()
-    print_networking_tables(data)
+    if output_json:
+        print_json(data)
+    else:
+        print_networking_tables(data)
 
 
-def get_ssh_keys(client: MetadataClient):
+def get_ssh_keys(client: MetadataClient, output_json: bool = False):
     """
     Get information about public SSH Keys configured on your instance
     """
     data = client.get_ssh_keys()
-    print_ssh_keys_table(data)
+    if output_json:
+        print_json(data)
+    else:
+        print_ssh_keys_table(data)
 
 
 COMMAND_MAP = {
@@ -191,6 +219,12 @@ def get_metadata_parser():
     register_debug_arg(parser)
 
     parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print the response as JSON instead of a table.",
+    )
+
+    parser.add_argument(
         "endpoint",
         metavar="ENDPOINT",
         nargs="?",
@@ -228,6 +262,6 @@ def call(args, context):
         sys.exit(ExitCodes.SUCCESS)
 
     try:
-        COMMAND_MAP[parsed.endpoint](client)
+        COMMAND_MAP[parsed.endpoint](client, output_json=parsed.json)
     except ApiError:
         sys.exit(ExitCodes.REQUEST_FAILED)
