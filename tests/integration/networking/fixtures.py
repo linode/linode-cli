@@ -8,11 +8,11 @@ from tests.integration.helpers import (
     delete_target_id,
     exec_test_command,
 )
+from tests.integration.linodes.fixtures import TEST_REGION  # noqa: F401
 from tests.integration.linodes.helpers import (
     create_linode,
     create_linode_and_wait,
 )
-from tests.integration.linodes.fixtures import TEST_REGION  # noqa: F401
 
 
 @pytest.fixture

@@ -12,7 +12,9 @@ from tests.integration.helpers import (
     get_random_text,
 )
 from tests.integration.linodes.fixtures import TEST_REGION
-from tests.integration.networking.fixtures import create_nat_gateway # noqa: F401
+from tests.integration.networking.fixtures import (  # noqa: F401
+    create_nat_gateway,
+)
 
 
 @pytest.fixture
