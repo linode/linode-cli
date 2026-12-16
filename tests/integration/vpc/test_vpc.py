@@ -120,10 +120,15 @@ def test_list_subnets(get_test_vpc_w_subnet):
         ), "String format does not match"
 
 
-def test_view_subnet(get_test_subnet):
-    vpc_id, subnet_id = get_test_subnet
-    output = get_subnet_view(vpc_id, subnet_id)
+def test_view_subnet(get_test_vpc_w_subnet):
+    vpc_id = get_test_vpc_w_subnet
 
+    subnet_id = exec_test_command(
+        BASE_CMDS["vpcs"]
+        + ["subnets-list", vpc_id, "--text", "--format=id", "--no-headers"]
+    )
+
+    output = get_subnet_view(vpc_id, subnet_id)
     assert all(header in output.keys() for header in HEADERS_SUBNET)
     assert str(output["id"]) == subnet_id
     assert output["vpc_type"] == "regular"

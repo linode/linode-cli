@@ -295,11 +295,10 @@ def test_create_reserved_ip_assigned(create_reserved_ip, get_linode_id):
     )[0]
     headers = list(result.keys())
 
-    assert_headers_in_lines(RESERVED_IP_HEADERS[:-1], [headers])
+    assert_headers_in_lines(RESERVED_IP_HEADERS, [headers])
     assert result["address"] == res_ip_data["address"]
     assert result["linode_id"] == int(linode_id)
     assert result["reserved"] == True
-    assert "tags" not in headers
     assert "assigned_entity" in headers
 
 
