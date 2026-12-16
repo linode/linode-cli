@@ -63,7 +63,7 @@ class CLI:  # pylint: disable=too-many-instance-attributes
             logger.debug("Loading and parsing OpenAPI spec: %s", spec_location)
             spec = self._load_openapi_spec(spec_location)
         except Exception as e:
-            print(f"Failed to load spec: {e}")
+            print(f"Failed to load spec: {e}", file=sys.stderr)
             sys.exit(ExitCodes.REQUEST_FAILED)
 
         self.spec = spec

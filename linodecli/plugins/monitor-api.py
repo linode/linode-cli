@@ -305,9 +305,12 @@ def print_metrics_response(data: dict):
             print("\nMetrics Data:")
             print(json.dumps(data.get("data"), indent=2))
     else:
-        print(f"API returned error status: {data.get('status', 'unknown')}")
+        print(
+            f"API returned error status: {data.get('status', 'unknown')}",
+            file=sys.stderr,
+        )
         if "error" in data:
-            print(f"Error: {data['error']}")
+            print(f"Error: {data['error']}", file=sys.stderr)
 
 
 def print_help(parser: ArgumentParser):

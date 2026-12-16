@@ -235,8 +235,8 @@ class TestPrintResponse:
         captured = capsys.readouterr()
 
         # Verify error output
-        assert "API returned error status: error" in captured.out
-        assert "Error: Invalid parameters" in captured.out
+        assert "API returned error status: error" in captured.err
+        assert "Error: Invalid parameters" in captured.err
 
     def test_print_metrics_response_empty(self, capsys: CaptureFixture):
         """Test metrics response printing for empty response"""
