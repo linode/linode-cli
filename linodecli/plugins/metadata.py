@@ -95,10 +95,9 @@ def print_networking_tables(data):
     ipv4 = Table(title="IPv4")
     ipv4.add_column("ip address")
     ipv4.add_column("type")
-    attributes = vars(data.ipv4)
-    for key, value in attributes.items():
-        for address in value:
-            ipv4.add_row(*[address, key])
+    for address_type in ("public", "private", "shared", "vpc"):
+        for address in getattr(data.ipv4, address_type, None) or []:
+            ipv4.add_row(*[address, address_type])
 
     ipv6 = Table(title="IPv6")
     ipv6_data = data.ipv6
