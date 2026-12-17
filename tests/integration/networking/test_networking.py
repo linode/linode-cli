@@ -682,7 +682,8 @@ def test_nat_gateway_types(create_nat_gateway):
     assert any(price != 0 for price in prices)
 
 
-def test_nat_gateway_settings():
+def test_nat_gateway_settings(monkeypatch):
+    monkeypatch.setenv("LINODE_CLI_API_VERSION", "v4beta")
     headers = [
         "allowed_ports_per_interface",
         "maximum_autoscaling_addresses_per_natgateway",

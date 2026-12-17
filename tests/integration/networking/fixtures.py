@@ -16,7 +16,8 @@ from tests.integration.linodes.helpers import (
 
 
 @pytest.fixture
-def create_nat_gateway(request, name_generator):
+def create_nat_gateway(request, name_generator, monkeypatch):
+    monkeypatch.setenv("LINODE_CLI_API_VERSION", "v4beta")
     autoscaling = getattr(request, "param", True)
     label = name_generator("nat-gateway")
     result = json.loads(
