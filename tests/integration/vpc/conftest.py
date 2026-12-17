@@ -5,10 +5,15 @@ import pytest
 from tests.integration.conftest import create_vpc_w_subnet
 from tests.integration.helpers import (
     BASE_CMDS,
+    Capability,
     delete_target_id,
     exec_test_command,
     get_random_region_with_caps,
     get_random_text,
+)
+from tests.integration.linodes.fixtures import TEST_REGION
+from tests.integration.networking.fixtures import (  # noqa: F401
+    create_nat_gateway,
 )
 
 
@@ -24,7 +29,6 @@ def get_test_vpc_w_subnet():
 
 @pytest.fixture
 def get_test_vpc_wo_subnet():
-    region = get_random_region_with_caps(required_capabilities=["VPCs"])
     label = get_random_text(5) + "-label"
 
     vpc_id = exec_test_command(
@@ -34,7 +38,7 @@ def get_test_vpc_wo_subnet():
             "--label",
             label,
             "--region",
-            region,
+            TEST_REGION,
             "--ipv6.range",
             "auto",
             "--no-headers",
@@ -51,8 +55,12 @@ def get_test_vpc_wo_subnet():
 @pytest.fixture
 def get_test_vpc_w_rdma_type():
     # GPUDirect RDMA capability not available for now
-    # region = get_random_region_with_caps(required_capabilities=["VPCs", "GPUDirect RDMA"])
-    region = get_random_region_with_caps(required_capabilities=["VPCs"])
+    # region = get_random_region_with_caps(
+    #     required_capabilities=[Capabilities.VPCs, Capabilities.GPUDirectRDMA]
+    # )
+    region = get_random_region_with_caps(
+        required_capabilities=[Capability.VPCs]
+    )
     label = get_random_text(5) + "-test-rdma-vpc"
 
     vpc_id = exec_test_command(
@@ -77,8 +85,9 @@ def get_test_vpc_w_rdma_type():
 
 
 @pytest.fixture
-def get_test_subnet(get_test_vpc_wo_subnet):
+def get_test_subnet(create_nat_gateway, get_test_vpc_wo_subnet):
     vpc_id = get_test_vpc_wo_subnet
+    gateway, _ = create_nat_gateway
     label = get_random_text(5) + "-label"
     subnet_id = exec_test_command(
         BASE_CMDS["vpcs"]
@@ -88,6 +97,8 @@ def get_test_subnet(get_test_vpc_wo_subnet):
             label,
             "--ipv4",
             "10.0.0.0/24",
+            "--natgateway",
+            str(gateway["id"]),
             vpc_id,
             "--text",
             "--no-headers",
@@ -125,7 +136,10 @@ def create_vpc_with_ipv4(request):
     params = getattr(request, "param", None)
     params = params.split() if params else []
     region = get_random_region_with_caps(
-        required_capabilities=["VPCs", "Custom VPC IPv4 Ranges"]
+        required_capabilities=[
+            Capability.VPCs,
+            Capability.CustomVPCIPv4Ranges,
+        ]
     )
     label = get_random_text(5) + "-label"
 
@@ -146,7 +160,9 @@ def create_vpc_with_ipv6(request):
     ipv6_range = getattr(request, "param", None)
     ipv6_range = ipv6_range if ipv6_range else "auto"
     label = get_random_text(5) + "-vpc-label"
-    region = get_random_region_with_caps(required_capabilities=["VPCs"])
+    region = get_random_region_with_caps(
+        required_capabilities=[Capability.VPCs]
+    )
 
     vpc_data = json.loads(
         exec_test_command(

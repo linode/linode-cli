@@ -7,6 +7,7 @@ import pytest
 from linodecli.exit_codes import ExitCodes
 from tests.integration.helpers import (
     BASE_CMDS,
+    Capability,
     exec_failing_test_command,
     exec_test_command,
     get_random_region_with_caps,
@@ -119,10 +120,15 @@ def test_list_subnets(get_test_vpc_w_subnet):
         ), "String format does not match"
 
 
-def test_view_subnet(get_test_subnet):
-    vpc_id, subnet_id = get_test_subnet
-    output = get_subnet_view(vpc_id, subnet_id)
+def test_view_subnet(get_test_vpc_w_subnet):
+    vpc_id = get_test_vpc_w_subnet
 
+    subnet_id = exec_test_command(
+        BASE_CMDS["vpcs"]
+        + ["subnets-list", vpc_id, "--text", "--format=id", "--no-headers"]
+    )
+
+    output = get_subnet_view(vpc_id, subnet_id)
     assert all(header in output.keys() for header in HEADERS_SUBNET)
     assert str(output["id"]) == subnet_id
     assert output["vpc_type"] == "regular"
@@ -173,7 +179,9 @@ def test_subnet_with_rdma_type_vpc(get_test_subnet_w_rdma_type):
 
 def test_fails_to_create_vpc_invalid_label():
     invalid_label = "invalid_label!?#"
-    region = get_random_region_with_caps(required_capabilities=["VPCs"])
+    region = get_random_region_with_caps(
+        required_capabilities=[Capability.VPCs]
+    )
 
     res = exec_failing_test_command(
         BASE_CMDS["vpcs"]
@@ -194,7 +202,9 @@ def test_fails_to_create_vpc_duplicate_label(get_test_vpc_wo_subnet):
         BASE_CMDS["vpcs"]
         + ["view", vpc_id, "--text", "--no-headers", "--format=label"]
     )
-    region = get_random_region_with_caps(required_capabilities=["VPCs"])
+    region = get_random_region_with_caps(
+        required_capabilities=[Capability.VPCs]
+    )
 
     res = exec_failing_test_command(
         BASE_CMDS["vpcs"] + ["create", "--label", label, "--region", region],
@@ -337,7 +347,9 @@ def test_create_subnet_with_ipv6_auto(get_test_vpc_wo_subnet):
 
 
 def test_fails_to_create_vpc_with_invalid_ipv6_range():
-    region = get_random_region_with_caps(required_capabilities=["VPCs"])
+    region = get_random_region_with_caps(
+        required_capabilities=[Capability.VPCs]
+    )
     label = get_random_text(5) + "-invalidvpc"
 
     res = exec_failing_test_command(
@@ -393,9 +405,7 @@ def test_get_vpc_default_ranges():
     headers = ["default_ipv4_ranges", "forbidden_ipv4_ranges"]
 
     result = json.loads(
-        exec_test_command(
-            BASE_CMDS["vpcs"] + ["default-ranges-all-list", "--json"]
-        )
+        exec_test_command(BASE_CMDS["vpcs"] + ["default-ranges-list", "--json"])
     )[0]
 
     assert all(header in result.keys() for header in headers)
@@ -465,7 +475,7 @@ def test_vpc_with_forbidden_ipv4_fail():
     forbidden_ipv4 = exec_test_command(
         BASE_CMDS["vpcs"]
         + [
-            "default-ranges-all-list",
+            "default-ranges-list",
             "--text",
             "--no-headers",
             "--format=forbidden_ipv4_ranges",
@@ -473,7 +483,10 @@ def test_vpc_with_forbidden_ipv4_fail():
     ).split()[0]
 
     region = get_random_region_with_caps(
-        required_capabilities=["VPCs", "Custom VPC IPv4 Ranges"]
+        required_capabilities=[
+            Capability.VPCs,
+            Capability.CustomVPCIPv4Ranges,
+        ]
     )
     label = get_random_text(5) + "-label"
 
@@ -498,3 +511,14 @@ def test_vpc_with_forbidden_ipv4_fail():
         f"The IPv4 range {forbidden_ipv4} overlaps with the forbidden IPv4 range {forbidden_ipv4}"
         in result
     )
+
+
+def test_vpc_subnet_with_nat_gateway(create_nat_gateway, get_test_subnet):
+    gateway, label = create_nat_gateway
+    vpc_id, subnet_id = get_test_subnet
+
+    subnet_view = get_subnet_view(vpc_id, subnet_id)
+    assert subnet_view["natgateway"]["id"] == gateway["id"]
+
+    vpc_view = get_vpc_view(vpc_id)
+    assert vpc_view["subnets"][0]["natgateway"]["id"] == gateway["id"]
