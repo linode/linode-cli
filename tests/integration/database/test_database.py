@@ -137,14 +137,10 @@ def test_postgresql_list():
 
 
 def test_valkey_list():
-    res = exec_test_command(
+    lines = exec_test_command(
         BASE_CMDS["databases"] + ["valkey-list", "--text", "--delimiter=,"]
-    )
-
-    lines = res.splitlines()
-
+    ).splitlines()
     headers = ["id", "label", "region"]
-
     assert_headers_in_lines(headers, lines)
 
 
@@ -169,12 +165,14 @@ def test_databases_type_view():
     assert_headers_in_lines(headers, lines)
 
 
-def test_valkey_discovery(valkey_cluster):
+def test_valkey_engine_discovery(valkey_cluster):
     engine = valkey_cluster["engine"]
     engines = database_json("engines")
     assert any(item["id"] == engine for item in engines)
     assert database_json("engine-view", engine)[0]["id"] == engine
 
+
+def test_valkey_type_discovery(valkey_cluster):
     database_type = valkey_cluster["type"]
     types = database_json("types")
     assert any(
