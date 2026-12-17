@@ -201,8 +201,8 @@ def test_valkey_credentials_and_ssl(valkey_cluster):
     assert valid_password
 
     certificate = private_database_json("valkey-ssl-cert", database_id)
-    assert isinstance(certificate.get("ca_certificate"), str)
-    assert certificate["ca_certificate"]
+    ca_certificate = certificate.get("ca_certificate")
+    assert isinstance(ca_certificate, str) and ca_certificate
 
     exec_test_command(database_command("valkey-creds-reset", database_id))
     wait_for_condition(
