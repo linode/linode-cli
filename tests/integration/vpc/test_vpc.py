@@ -120,10 +120,15 @@ def test_list_subnets(get_test_vpc_w_subnet):
         ), "String format does not match"
 
 
-def test_view_subnet(get_test_subnet):
-    vpc_id, subnet_id = get_test_subnet
-    output = get_subnet_view(vpc_id, subnet_id)
+def test_view_subnet(get_test_vpc_w_subnet):
+    vpc_id = get_test_vpc_w_subnet
 
+    subnet_id = exec_test_command(
+        BASE_CMDS["vpcs"]
+        + ["subnets-list", vpc_id, "--text", "--format=id", "--no-headers"]
+    )
+
+    output = get_subnet_view(vpc_id, subnet_id)
     assert all(header in output.keys() for header in HEADERS_SUBNET)
     assert str(output["id"]) == subnet_id
     assert output["vpc_type"] == "regular"
@@ -400,9 +405,7 @@ def test_get_vpc_default_ranges():
     headers = ["default_ipv4_ranges", "forbidden_ipv4_ranges"]
 
     result = json.loads(
-        exec_test_command(
-            BASE_CMDS["vpcs"] + ["default-ranges-all-list", "--json"]
-        )
+        exec_test_command(BASE_CMDS["vpcs"] + ["default-ranges-list", "--json"])
     )[0]
 
     assert all(header in result.keys() for header in headers)
@@ -472,7 +475,7 @@ def test_vpc_with_forbidden_ipv4_fail():
     forbidden_ipv4 = exec_test_command(
         BASE_CMDS["vpcs"]
         + [
-            "default-ranges-all-list",
+            "default-ranges-list",
             "--text",
             "--no-headers",
             "--format=forbidden_ipv4_ranges",
@@ -508,3 +511,14 @@ def test_vpc_with_forbidden_ipv4_fail():
         f"The IPv4 range {forbidden_ipv4} overlaps with the forbidden IPv4 range {forbidden_ipv4}"
         in result
     )
+
+
+def test_vpc_subnet_with_nat_gateway(create_nat_gateway, get_test_subnet):
+    gateway, label = create_nat_gateway
+    vpc_id, subnet_id = get_test_subnet
+
+    subnet_view = get_subnet_view(vpc_id, subnet_id)
+    assert subnet_view["natgateway"]["id"] == gateway["id"]
+
+    vpc_view = get_vpc_view(vpc_id)
+    assert vpc_view["subnets"][0]["natgateway"]["id"] == gateway["id"]
