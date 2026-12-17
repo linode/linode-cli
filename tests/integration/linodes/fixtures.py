@@ -6,6 +6,7 @@ import pytest
 from tests.integration.helpers import (
     BASE_CMDS,
     DEFAULT_REGION,
+    Capability,
     delete_target_id,
     exec_test_command,
     get_random_region_with_caps,
@@ -113,7 +114,11 @@ def snapshot_of_linode(linode_cloud_firewall):
 # Configs
 
 TEST_REGION = get_random_region_with_caps(
-    required_capabilities=["Linodes", "VPCs"]
+    required_capabilities=[
+        Capability.Linodes,
+        Capability.VPCs,
+        Capability.NATGateway,
+    ]
 )
 
 
@@ -250,7 +255,9 @@ def create_vpc_w_subnet():
 # Disks
 @pytest.fixture(scope="module")
 def linode_instance_disk_tests(linode_cloud_firewall):
-    test_region = get_random_region_with_caps(required_capabilities=["Linodes"])
+    test_region = get_random_region_with_caps(
+        required_capabilities=[Capability.Linodes]
+    )
     linode_id = create_linode_and_wait(
         firewall_id=linode_cloud_firewall,
         disk_encryption=False,
@@ -421,7 +428,7 @@ def linode_interface_legacy(linode_cloud_firewall):
     delete_target_id(target="linodes", id=linode_id)
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def linode_interface_vpc(linode_cloud_firewall):
     vpc_output = json.loads(
         exec_test_command(
@@ -432,7 +439,7 @@ def linode_interface_vpc(linode_cloud_firewall):
                 "--label",
                 get_random_text(5) + "-vpc",
                 "--region",
-                "us-sea",
+                TEST_REGION,
                 "--subnets.ipv4",
                 "10.0.0.0/24",
                 "--subnets.label",
@@ -447,7 +454,7 @@ def linode_interface_vpc(linode_cloud_firewall):
 
     linode_id = create_linode(
         firewall_id=linode_cloud_firewall,
-        test_region="us-sea",
+        test_region=TEST_REGION,
         interface_generation="linode",
         interfaces='[{"default_route":{"ipv4":true},"firewall_id":'
         + str(linode_cloud_firewall)
@@ -456,7 +463,7 @@ def linode_interface_vpc(linode_cloud_firewall):
         + "}}]",
     )
 
-    yield linode_id
+    yield linode_id, vpc_output[0]["id"], subnet_id
 
     delete_target_id(target="linodes", id=linode_id)
     delete_target_id(target="vpcs", id=str(vpc_output[0]["id"]))
@@ -530,7 +537,10 @@ def linode_in_running_state_for_reboot(linode_cloud_firewall):
 @pytest.fixture(scope="module")
 def linode_for_rebuild_tests(linode_cloud_firewall):
     test_region = get_random_region_with_caps(
-        required_capabilities=["Linodes", "Disk Encryption"]
+        required_capabilities=[
+            Capability.Linodes,
+            Capability.DiskEncryption,
+        ]
     )
     linode_id = create_linode_and_wait(
         firewall_id=linode_cloud_firewall,
@@ -666,7 +676,10 @@ def linode_with_label(linode_cloud_firewall):
 def linode_with_authorization_key(linode_cloud_firewall):
     label = "cli" + get_random_text(5)
     test_region = get_random_region_with_caps(
-        required_capabilities=["Linodes", "Disk Encryption"]
+        required_capabilities=[
+            Capability.Linodes,
+            Capability.DiskEncryption,
+        ]
     )
     result = exec_test_command(
         BASE_CMDS["linodes"]
