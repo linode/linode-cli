@@ -74,13 +74,20 @@ def test_obj_quota_usage_view():
 
 
 def get_quota_id():
-    response = exec_test_command(
-        BASE_CMDS["object-storage"] + ["get-object-storage-quotas", "--json"]
+    quotas = json.loads(
+        exec_test_command(
+            BASE_CMDS["object-storage"]
+            + ["get-object-storage-quotas", "--json"]
+        )
     )
 
-    quotas = json.loads(response)
-    if not quotas:
+    eligible_quotas = [
+        quota
+        for quota in quotas
+        if quota["quota_type"] in ["obj-bytes", "obj-objects", "obj-buckets"]
+    ]
+
+    if not eligible_quotas:
         return None
 
-    random_quota = random.choice(quotas)
-    return random_quota["quota_id"]
+    return random.choice(eligible_quotas)["quota_id"]
