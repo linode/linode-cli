@@ -1,6 +1,10 @@
 import importlib
+import json
+from types import SimpleNamespace
+from unittest import mock
 
 import pytest
+from linode_metadata.objects.error import ApiError
 from linode_metadata.objects.instance import InstanceResponse
 from linode_metadata.objects.networking import NetworkResponse
 from linode_metadata.objects.ssh_keys import SSHKeysResponse
@@ -153,3 +157,105 @@ def test_arg_parser():
 
     parsed, args = parser.parse_known_args(["--something-else"])
     assert not parsed.debug
+
+    parsed, args = parser.parse_known_args(["--json", "instance"])
+    assert parsed.json
+    assert parsed.endpoint == "instance"
+
+    parsed, args = parser.parse_known_args(["instance"])
+    assert not parsed.json
+
+
+def _call_with_client(args, **client_methods):
+    client = mock.MagicMock()
+    for name, value in client_methods.items():
+        getattr(client, name).return_value = value
+
+    context = SimpleNamespace(client=SimpleNamespace(user_agent="test-agent"))
+    with mock.patch.object(plugin, "MetadataClient", return_value=client):
+        plugin.call(args, context)
+
+
+def test_instance_json(capsys: CaptureFixture):
+    _call_with_client(["instance", "--json"], get_instance=INSTANCE)
+
+    result = json.loads(capsys.readouterr().out)
+
+    # Newer linode-metadata releases add fields, so only check the known ones
+    expected = {
+        "id": 1,
+        "host_uuid": "test_uuid",
+        "label": "test-label",
+        "region": "us-southeast",
+        "tags": "test-tag",
+        "type": "g6-standard-1",
+        "specs": {"vcpus": 2, "disk": 3, "memory": 4, "transfer": 5, "gpus": 6},
+        "backups": {"enabled": False, "status": ["test1", "test2"]},
+    }
+    assert expected.items() <= result.items()
+
+
+def test_networking_json(capsys: CaptureFixture):
+    _call_with_client(["--json", "networking"], get_network=NETWORKING)
+
+    result = json.loads(capsys.readouterr().out)
+    assert result["interfaces"][0]["label"] == "interface-label-1"
+    assert result["ipv4"]["public"] == ["public-1", "public-2"]
+    assert result["ipv6"]["link_local"] == "link-local-1"
+
+
+def test_ssh_keys_json(capsys: CaptureFixture):
+    _call_with_client(["sshkeys", "--json"], get_ssh_keys=SSH_KEYS)
+
+    assert json.loads(capsys.readouterr().out) == {
+        "users": {"root": ["ssh-key-1", "ssh-key-2"]}
+    }
+
+
+def test_ssh_keys_json_no_keys(capsys: CaptureFixture):
+    _call_with_client(["sshkeys", "--json"], get_ssh_keys=SSH_KEYS_EMPTY)
+
+    assert json.loads(capsys.readouterr().out) == {"users": {"root": None}}
+
+
+def test_user_data_json(capsys: CaptureFixture):
+    user_data = '#cloud-config\nruncmd: ["echo [bold]hi[/bold]"]\n'
+    _call_with_client(["user-data", "--json"], get_user_data=user_data)
+
+    assert json.loads(capsys.readouterr().out) == {"user_data": user_data}
+
+
+def test_user_data_json_empty(capsys: CaptureFixture):
+    _call_with_client(["user-data", "--json"], get_user_data="")
+
+    assert json.loads(capsys.readouterr().out) == {"user_data": ""}
+
+
+def test_default_output_is_not_json(capsys: CaptureFixture):
+    _call_with_client(["sshkeys"], get_ssh_keys=SSH_KEYS)
+
+    out = capsys.readouterr().out
+    assert "ssh key" in out
+    with pytest.raises(json.JSONDecodeError):
+        json.loads(out)
+
+
+def test_json_api_error_exit_code(capsys: CaptureFixture):
+    client = mock.MagicMock()
+    client.get_instance.side_effect = ApiError("boom")
+    context = SimpleNamespace(client=SimpleNamespace(user_agent="test-agent"))
+
+    with mock.patch.object(plugin, "MetadataClient", return_value=client):
+        with pytest.raises(SystemExit) as err:
+            plugin.call(["instance", "--json"], context)
+
+    assert err.value.code == 2
+    assert capsys.readouterr().out == ""
+
+
+def test_json_with_unsupported_flag_prints_help(capsys: CaptureFixture):
+    with pytest.raises(SystemExit) as err:
+        plugin.call(["instance", "--json", "--pretty"], None)
+
+    assert err.value.code == 0
+    assert "Available endpoints: " in capsys.readouterr().out
