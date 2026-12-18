@@ -1,5 +1,4 @@
 import json
-import os
 import re
 
 import pytest
@@ -25,24 +24,38 @@ def get_vpcs_list(params: str = None):
     return exec_test_command(command)
 
 
-def get_vpc_view(vpc_id: int = None):
+def get_vpc_view(vpc_id: str = None):
     return json.loads(
         exec_test_command(BASE_CMDS["vpcs"] + ["view", vpc_id, "--json"])
     )[0]
 
 
-def get_subnets_list(vpc_id: int, params: str = None):
+def get_subnets_list(vpc_id: str, params: str = None):
     params = params.split() if params else []
     command = BASE_CMDS["vpcs"] + ["subnets-list", vpc_id] + params
+
     return exec_test_command(command)
 
 
-def get_subnet_view(vpc_id: int, subnet_id: int):
+def get_subnet_view(vpc_id: str, subnet_id: str):
     return json.loads(
         exec_test_command(
             BASE_CMDS["vpcs"] + ["subnet-view", vpc_id, subnet_id, "--json"]
         )
     )[0]
+
+
+def wait_for_subnet_id(vpc_id: str):
+    subnet_id = ""
+
+    def is_subnet_in_list():
+        nonlocal subnet_id
+        subnet_id = get_subnets_list(vpc_id, "--text --format=id --no-headers")
+        return bool(subnet_id)
+
+    wait_for_condition(3, 30, is_subnet_in_list)
+
+    return subnet_id
 
 
 def test_list_vpcs(get_test_vpc_wo_subnet):
@@ -95,12 +108,16 @@ def test_update_vpc(get_test_vpc_wo_subnet):
 def test_vpc_with_rdma_type(get_test_vpc_w_rdma_type):
     vpc_id = get_test_vpc_w_rdma_type
 
+    def is_rdma_in_vpc_list():
+        vpc_types = get_vpcs_list(
+            "--page-size 100 --format=vpc_type --no-headers"
+        )
+        return "rdma" in vpc_types.split()
+
+    wait_for_condition(3, 15, is_rdma_in_vpc_list)
+
     output = get_vpcs_list("--page-size 100")
     assert all(header in output for header in HEADERS_VPC)
-    assert vpc_id in output
-
-    output = get_vpcs_list("--page-size 100 --format=vpc_type --no-headers")
-    assert any(["rdma" in output.split()])
 
     output = get_vpc_view(vpc_id)
     assert str(output["id"]) == vpc_id
@@ -122,11 +139,7 @@ def test_list_subnets(get_test_vpc_w_subnet):
 
 def test_view_subnet(get_test_vpc_w_subnet):
     vpc_id = get_test_vpc_w_subnet
-
-    subnet_id = exec_test_command(
-        BASE_CMDS["vpcs"]
-        + ["subnets-list", vpc_id, "--text", "--format=id", "--no-headers"]
-    )
+    subnet_id = wait_for_subnet_id(vpc_id)
 
     output = get_subnet_view(vpc_id, subnet_id)
     assert all(header in output.keys() for header in HEADERS_SUBNET)
@@ -137,13 +150,8 @@ def test_view_subnet(get_test_vpc_w_subnet):
 @pytest.mark.smoke
 def test_update_subnet(get_test_vpc_w_subnet):
     vpc_id = get_test_vpc_w_subnet
-
     new_label = get_random_text(5) + "label"
-
-    subnet_id = exec_test_command(
-        BASE_CMDS["vpcs"]
-        + ["subnets-list", vpc_id, "--text", "--format=id", "--no-headers"]
-    )
+    subnet_id = wait_for_subnet_id(vpc_id)
 
     updated_label = exec_test_command(
         BASE_CMDS["vpcs"]
@@ -164,17 +172,20 @@ def test_update_subnet(get_test_vpc_w_subnet):
 
 def test_subnet_with_rdma_type_vpc(get_test_subnet_w_rdma_type):
     vpc_id, subnet_id = get_test_subnet_w_rdma_type
+    wait_for_subnet_id(vpc_id)
 
     output = get_subnets_list(vpc_id)
     assert all(header in output for header in HEADERS_SUBNET)
-    assert subnet_id in output
-
-    output = get_subnets_list(vpc_id, "--format=vpc_type --no-headers")
-    assert any(["rdma" in output.split()])
 
     output = get_subnet_view(vpc_id, subnet_id)
     assert str(output["id"]) == subnet_id
     assert output["vpc_type"] == "rdma"
+
+    def is_rdma_in_subnet_list():
+        vpc_types = get_subnets_list(vpc_id, "--format=vpc_type --no-headers")
+        return "rdma" in vpc_types.split()
+
+    wait_for_condition(3, 15, is_rdma_in_subnet_list)
 
 
 def test_fails_to_create_vpc_invalid_label():
@@ -259,13 +270,9 @@ def test_fails_to_create_vpc_subnet_w_invalid_label(get_test_vpc_wo_subnet):
 def test_fails_to_update_vpc_subnet_w_invalid_label(get_test_vpc_w_subnet):
     vpc_id = get_test_vpc_w_subnet
     invalid_label = "invalid_label!?#"
+    subnet_id = wait_for_subnet_id(vpc_id)
 
-    subnet_id = exec_test_command(
-        BASE_CMDS["vpcs"]
-        + ["subnets-list", vpc_id, "--text", "--format=id", "--no-headers"]
-    )
-
-    res = exec_failing_test_command(
+    result = exec_failing_test_command(
         BASE_CMDS["vpcs"]
         + [
             "subnet-update",
@@ -279,11 +286,10 @@ def test_fails_to_update_vpc_subnet_w_invalid_label(get_test_vpc_w_subnet):
         ],
         ExitCodes.REQUEST_FAILED,
     )
-
-    assert "Request failed: 400" in res
+    assert "Request failed: 400" in result
     assert (
         "Must only use ASCII letters, numbers, underscores, dashes and periods"
-        in res
+        in result
     )
 
 
@@ -397,11 +403,8 @@ def test_list_vpc_ipv6s_address():
         assert header in lines[0]
 
 
-@pytest.mark.skipif(
-    os.environ.get("LINODE_CLI_API_VERSION", None) != "v4beta",
-    reason="At the moment default-ranges-all-list command is available on beta env only",
-)
-def test_get_vpc_default_ranges():
+def test_get_vpc_default_ranges(monkeypatch):
+    monkeypatch.setenv("LINODE_CLI_API_VERSION", "v4beta")
     headers = ["default_ipv4_ranges", "forbidden_ipv4_ranges"]
 
     result = json.loads(
@@ -467,11 +470,8 @@ def test_vpc_update_with_ipv4(create_vpc_with_ipv4, updated):
     assert result["ipv4"][0]["range"] == updated
 
 
-@pytest.mark.skipif(
-    os.environ.get("LINODE_CLI_API_VERSION", None) != "v4beta",
-    reason="At the moment default-ranges-all-list command is available on beta env only",
-)
-def test_vpc_with_forbidden_ipv4_fail():
+def test_vpc_with_forbidden_ipv4_fail(monkeypatch):
+    monkeypatch.setenv("LINODE_CLI_API_VERSION", "v4beta")
     forbidden_ipv4 = exec_test_command(
         BASE_CMDS["vpcs"]
         + [
