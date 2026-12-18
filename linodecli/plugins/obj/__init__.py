@@ -236,17 +236,19 @@ def show_usage(get_client, args, **kwargs):  # pylint: disable=unused-argument
 
     grand_total = 0
     for b in bucket_names:
-        try:
-            objects = client.list_objects_v2(Bucket=b).get("Contents", [])
-        except ClientError as e:
-            print(e, file=sys.stderr)
-            sys.exit(ExitCodes.REQUEST_FAILED)
         total = 0
         obj_count = 0
 
-        for obj in objects:
-            total += obj.get("Size", 0)
-            obj_count += 1
+        try:
+            for page in client.get_paginator("list_objects_v2").paginate(
+                Bucket=b
+            ):
+                for obj in page.get("Contents", []):
+                    total += obj.get("Size", 0)
+                    obj_count += 1
+        except ClientError as e:
+            print(e, file=sys.stderr)
+            sys.exit(ExitCodes.REQUEST_FAILED)
 
         grand_total += total
         total = _denominate(total)
