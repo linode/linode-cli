@@ -49,6 +49,15 @@ def register_args(parser: ArgumentParser) -> ArgumentParser:
     )
 
     parser.add_argument(
+        "--expiration",
+        metavar="DAYS",
+        type=int,
+        default=None,
+        help="Used with `linode-cli configure`: the number of days until the "
+        "generated personal access token expires. Defaults to 90.",
+    )
+
+    parser.add_argument(
         "--no-defaults",
         action="store_true",
         help="Suppress default values for arguments.  Default values "
