@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Type, TypeVar, cast
 from linodecli.exit_codes import ExitCodes
 
 from .auth import (
+    DEFAULT_TOKEN_EXPIRATION_DAYS,
     _do_get_request,
     _get_token_terminal,
     _get_token_web,
@@ -27,6 +28,32 @@ from .helpers import (
 ENV_TOKEN_NAME = "LINODE_CLI_TOKEN"
 
 T = TypeVar("T")
+
+
+def _parse_expiration_days(argv: List[str]) -> int:
+    """
+    Reads the --expiration flag (days until a generated token expires) from
+    the given arguments, defaulting to 90 days.
+    """
+    if "configure" not in argv[1:2]:
+        # Only `linode-cli configure` uses the flag; other commands may define
+        # their own --expiration argument.
+        return DEFAULT_TOKEN_EXPIRATION_DAYS
+
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument(
+        "--expiration", type=int, default=DEFAULT_TOKEN_EXPIRATION_DAYS
+    )
+    try:
+        days = parser.parse_known_args(argv[1:])[0].expiration
+    except SystemExit:
+        print("--expiration must be a whole number of days.", file=sys.stderr)
+        sys.exit(ExitCodes.ARGUMENT_ERROR)
+
+    if days < 1:
+        print("--expiration must be at least 1 day.", file=sys.stderr)
+        sys.exit(ExitCodes.ARGUMENT_ERROR)
+    return days
 
 
 class CLIConfig:
@@ -57,6 +84,7 @@ class CLIConfig:
         self._configured = False
 
         self.configure_with_pat = "--token" in sys.argv
+        self.token_expiration_days = _parse_expiration_days(sys.argv)
 
         if (
             not skip_config
@@ -405,7 +433,9 @@ class CLIConfig:
                     "Press enter to continue. "
                     "This will open a browser and proceed with authentication."
                 )
-                username, config["token"] = _get_token_web(self.base_url)
+                username, config["token"] = _get_token_web(
+                    self.base_url, self.token_expiration_days
+                )
             else:
                 username, config["token"] = _get_token_terminal(self.base_url)
             token = config["token"]
