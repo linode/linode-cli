@@ -134,14 +134,13 @@ def _borderless_table(data):
 def flip_to_page(iterable: Iterable, page: int = 1):
     """Given a iterable object and return a specific iteration (page)"""
     iterable = iter(iterable)
-    for _ in range(page - 1):
-        try:
+    try:
+        for _ in range(page - 1):
             next(iterable)
-        except StopIteration:
-            print(INVALID_PAGE_MSG, file=sys.stderr)
-            sys.exit(ExitCodes.REQUEST_FAILED)
-
-    return next(iterable)
+        return next(iterable)
+    except StopIteration:
+        print(INVALID_PAGE_MSG, file=sys.stderr)
+        sys.exit(ExitCodes.REQUEST_FAILED)
 
 
 def _get_objects_for_deletion_from_page(object_type, page, versioned=False):
