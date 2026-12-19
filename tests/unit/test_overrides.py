@@ -4,16 +4,76 @@ from argparse import ArgumentParser
 from unittest.mock import patch
 
 import pytest
+from rich.console import Console
 
 from linodecli import OutputMode
 from linodecli.arg_helpers import register_args
-from linodecli.overrides import OUTPUT_OVERRIDES
+from linodecli.overrides import (
+    OUTPUT_OVERRIDES,
+    databases_mysql_config_view_output,
+    databases_postgres_config_view_output,
+    databases_valkey_config_view_output,
+)
+
+
+class MockConsole:
+    """
+    Mock rich console that captures the most recently printed table.
+    """
+
+    table = None
+
+    def print(self, output):
+        MockConsole.table = output
+
+
+def _get_printed_parameter_names():
+    return list(MockConsole.table.columns[0]._cells)
+
+
+def _get_printed_parameter_types():
+    return list(MockConsole.table.columns[1]._cells)
 
 
 class TestOverrides:
     """
     Unit tests for linodecli.overrides
     """
+
+    @pytest.mark.parametrize(
+        "mode", [OutputMode.table, OutputMode.ascii_table, OutputMode.markdown]
+    )
+    @pytest.mark.parametrize("action", ["keys-create", "keys-list"])
+    def test_object_storage_key_truncation(
+        self, mock_cli, list_operation_for_output_tests, action, mode
+    ):
+        operation = list_operation_for_output_tests
+        operation.command = "object-storage"
+        operation.action = action
+        mock_cli.output_handler.mode = mode
+        mock_cli.output_handler.columns = "cool"
+        secret = "UNIQUESECRETKEY0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        output = io.StringIO()
+        console = Console(file=output, width=28, color_system=None)
+
+        with patch(
+            "linodecli.output.output_handler.rprint",
+            lambda *args, **kwargs: console.print(*args),
+        ):
+            operation.process_response_json(
+                {"cool": secret}, mock_cli.output_handler
+            )
+
+        # Rich folds long values across rows; reconstruct the cell content.
+        rendered = "".join(
+            line.strip("│| ") for line in output.getvalue().splitlines()
+        )
+        if action == "keys-create":
+            assert secret in rendered
+            assert "…" not in rendered
+        else:
+            assert secret not in rendered
+            assert "…" in rendered
 
     def test_domains_zone_file(
         self, mock_cli, list_operation_for_overrides_test
@@ -129,3 +189,51 @@ class TestOverrides:
         assert price_headers.intersection(cells) == (
             set() if no_headers else price_headers
         )
+
+    def test_valkey_config_output_handles_flat_parameters(self):
+        response_json = {
+            "backup_minute": {
+                "type": ["integer", "null"],
+                "example": 30,
+                "minimum": 0,
+                "maximum": 59,
+                "requires_restart": False,
+                "description": "Backup minute.",
+            },
+            "valkey_persistence": {
+                "type": "string",
+                "enum": ["off", "rdb"],
+                "requires_restart": True,
+                "description": "Persistence mode.",
+            },
+        }
+
+        with patch("linodecli.overrides.Console", return_value=MockConsole()):
+            assert not databases_valkey_config_view_output(response_json)
+
+        assert _get_printed_parameter_names() == [
+            "backup_minute",
+            "valkey_persistence",
+        ]
+        assert _get_printed_parameter_types() == ["integer | null", "string"]
+        assert (
+            "databases",
+            "valkey-config-view",
+            OutputMode.table,
+        ) in OUTPUT_OVERRIDES
+
+    def test_existing_database_config_output_preserves_list_types(self):
+        response_json = {
+            "settings": {
+                "nullable": {"type": ["null", "string"], "description": ""}
+            }
+        }
+        for output in (
+            databases_mysql_config_view_output,
+            databases_postgres_config_view_output,
+        ):
+            with patch(
+                "linodecli.overrides.Console", return_value=MockConsole()
+            ):
+                output(response_json)
+            assert _get_printed_parameter_types() == ["['null', 'string']"]

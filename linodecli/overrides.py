@@ -47,6 +47,42 @@ def output_override(command: str, action: str, output_mode: OutputMode):
     return inner
 
 
+@output_override("object-storage", "keys-create", OutputMode.table)
+def handle_object_storage_keys_create(
+    operation, output_handler, json_data
+) -> bool:
+    # pylint: disable=unused-argument
+    """
+    Preserve the complete secret key, which is only returned on creation.
+    """
+    output_handler.disable_truncation = True
+    return True
+
+
+@output_override("object-storage", "keys-create", OutputMode.ascii_table)
+def handle_object_storage_keys_create_ascii(
+    operation, output_handler, json_data
+) -> bool:
+    # pylint: disable=unused-argument
+    """
+    Preserve the complete secret key in ASCII table output as well.
+    """
+    output_handler.disable_truncation = True
+    return True
+
+
+@output_override("object-storage", "keys-create", OutputMode.markdown)
+def handle_object_storage_keys_create_markdown(
+    operation, output_handler, json_data
+) -> bool:
+    # pylint: disable=unused-argument
+    """
+    Preserve the complete secret key in Markdown output as well.
+    """
+    output_handler.disable_truncation = True
+    return True
+
+
 @output_override("databases", "mysql-config-view", OutputMode.table)
 def handle_databases_mysql_config_view(
     operation, output_handler, json_data
@@ -69,6 +105,18 @@ def handle_databases_postgres_config_view(
     to properly display the postgresql engine config.
     """
     return databases_postgres_config_view_output(json_data)
+
+
+@output_override("databases", "valkey-config-view", OutputMode.table)
+def handle_databases_valkey_config_view(
+    operation, output_handler, json_data
+) -> bool:
+    # pylint: disable=unused-argument
+    """
+    Override the output of 'linode-cli databases valkey-config-view'
+    to properly display the valkey engine config.
+    """
+    return databases_valkey_config_view_output(json_data)
 
 
 @output_override("domains", "zone-file", OutputMode.delimited)
@@ -322,11 +370,15 @@ def pg_view_output(json_data) -> bool:
     return False
 
 
-def add_param_row(output, param_name, param_data):
+def add_param_row(output, param_name, param_data, format_nullable_type=False):
     """
     Construct and add a row to the output table for DB Config view overrides.
     """
-    param_type = str(param_data.get("type", ""))
+    param_type = param_data.get("type", "")
+    if format_nullable_type:
+        param_type = _format_param_type(param_type)
+    else:
+        param_type = str(param_type)
     example = str(param_data.get("example", ""))
     minimum = str(param_data.get("minimum", ""))
     maximum = str(param_data.get("maximum", ""))
@@ -348,6 +400,17 @@ def add_param_row(output, param_name, param_data):
         requires_restart,
         Align(description, align="left"),
     )
+
+
+def _format_param_type(param_type) -> str:
+    """
+    Format a DB Config parameter type, which may be a list for nullable
+    parameters (e.g. ["integer", "null"] -> "integer | null").
+    """
+    if isinstance(param_type, list):
+        return " | ".join(str(t) for t in param_type)
+
+    return str(param_type)
 
 
 def databases_mysql_config_view_output(json_data) -> bool:
@@ -409,6 +472,32 @@ def databases_postgres_config_view_output(json_data) -> bool:
             for key, val in params.items():
                 param_name = f"{field}.{key}"
                 add_param_row(output, param_name, val)
+
+    console = Console()
+    console.print(output)
+
+    return False
+
+
+def databases_valkey_config_view_output(json_data) -> bool:
+    """
+    Parse and format the Valkey configuration output table.
+    """
+    output = Table(header_style="bold", show_lines=True)
+
+    output.add_column("Parameter", style="bold")
+    output.add_column("Type", justify="center")
+    output.add_column("Example", justify="center")
+    output.add_column("Min", justify="center")
+    output.add_column("Max", justify="center")
+    output.add_column("Min Length", justify="center")
+    output.add_column("Max Length", justify="center")
+    output.add_column("Pattern", justify="center")
+    output.add_column("Requires Restart", justify="center")
+    output.add_column("Description", style="dim")
+
+    for field, params in json_data.items():
+        add_param_row(output, field, params, format_nullable_type=True)
 
     console = Console()
     console.print(output)
