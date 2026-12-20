@@ -94,8 +94,6 @@ def upload_object(
 
         to_upload.append(file_path)
 
-    chunk_size = 1024 * 1024 * parsed.chunk_size
-
     prefix = None
     bucket = parsed.bucket
     if "/" in parsed.bucket:
@@ -104,7 +102,7 @@ def upload_object(
 
     upload_options = {
         "Bucket": bucket,
-        "Config": TransferConfig(multipart_chunksize=chunk_size * MB),
+        "Config": TransferConfig(multipart_chunksize=parsed.chunk_size * MB),
     }
 
     if parsed.acl_public:

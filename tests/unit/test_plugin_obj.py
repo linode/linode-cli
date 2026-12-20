@@ -1,11 +1,17 @@
 import time
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+import pytest
 from pytest import CaptureFixture
 
 from linodecli import CLI, plugins
 from linodecli.plugins import obj
-from linodecli.plugins.obj import get_obj_args_parser, helpers, print_help
+from linodecli.plugins.obj import (
+    get_obj_args_parser,
+    helpers,
+    objects,
+    print_help,
+)
 
 
 def test_print_help(mock_cli: CLI, capsys: CaptureFixture):
@@ -336,3 +342,18 @@ def test_obj_action_does_not_trigger_cleanup_if_disabled():
         assert (
             not delete_calls
         ), "Cleanup should not be performed when key-cleanup-enabled is False"
+
+
+@pytest.mark.parametrize(
+    "extra_args, expected_mb",
+    [(["--chunk-size", "10"], 10), ([], 1024)],
+)
+def test_put_chunk_size_is_in_mb(tmp_path, extra_args, expected_mb):
+    file = tmp_path / "file.txt"
+    file.write_text("content")
+    client = MagicMock()
+
+    objects.upload_object(lambda: client, [str(file), "bucket"] + extra_args)
+
+    config = client.upload_file.call_args.kwargs["Config"]
+    assert config.multipart_chunksize == expected_mb * 1024 * 1024
