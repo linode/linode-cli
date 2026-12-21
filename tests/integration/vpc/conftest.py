@@ -11,6 +11,10 @@ from tests.integration.helpers import (
     get_random_region_with_caps,
     get_random_text,
 )
+from tests.integration.linodes.fixtures import TEST_REGION
+from tests.integration.networking.fixtures import (  # noqa: F401
+    create_nat_gateway,
+)
 
 
 @pytest.fixture
@@ -25,9 +29,6 @@ def get_test_vpc_w_subnet():
 
 @pytest.fixture
 def get_test_vpc_wo_subnet():
-    region = get_random_region_with_caps(
-        required_capabilities=[Capability.VPCs]
-    )
     label = get_random_text(5) + "-label"
 
     vpc_id = exec_test_command(
@@ -37,7 +38,7 @@ def get_test_vpc_wo_subnet():
             "--label",
             label,
             "--region",
-            region,
+            TEST_REGION,
             "--ipv6.range",
             "auto",
             "--no-headers",
@@ -84,8 +85,9 @@ def get_test_vpc_w_rdma_type():
 
 
 @pytest.fixture
-def get_test_subnet(get_test_vpc_wo_subnet):
+def get_test_subnet(create_nat_gateway, get_test_vpc_wo_subnet):
     vpc_id = get_test_vpc_wo_subnet
+    gateway, _ = create_nat_gateway
     label = get_random_text(5) + "-label"
     subnet_id = exec_test_command(
         BASE_CMDS["vpcs"]
@@ -95,6 +97,8 @@ def get_test_subnet(get_test_vpc_wo_subnet):
             label,
             "--ipv4",
             "10.0.0.0/24",
+            "--natgateway",
+            str(gateway["id"]),
             vpc_id,
             "--text",
             "--no-headers",
